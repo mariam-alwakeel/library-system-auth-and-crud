@@ -1,118 +1,94 @@
-A small Flask + MySQL website to manage the `library` database (tables `AUTHOR` and `BOOK`), with login / registration and image upload (Bonus).
+# Library Management System – Search & Reports
 
-## Project structure
+A Flask + MySQL web application that extends [library-system-auth-and-crud](https://github.com/mariam-alwakeel/library-system-auth-and-crud) with search and reporting pages built on SQL queries.
+
+Built as part of a Database Systems course.
+
+## Features
+
+- Everything from the previous stage: registration and login, CRUD for books and authors, image upload
+- A 6-table relational schema with books, authors, publishers, categories, members and loans
+- Search and report pages (below), each backed by a documented SQL query
+- Search form protected against SQL injection using prepared statements
+
+## Pages
+
+| Page | URL | What it shows | SQL features |
+| --- | --- | --- | --- |
+| Search books | `/search` | Filter by title keyword, price range and category; cheapest first | `WHERE`, `LIKE`, `BETWEEN`, `ORDER BY` |
+| Catalogue | `/catalogue` | All books with author, publisher and category names | `JOIN` (3 tables) |
+| Reports | `/reports` | Books and average price per category; authors with at least 2 books; total, smallest and largest price | `GROUP BY`, `HAVING`, `SUM/MIN/MAX/AVG` |
+| Loans | `/loans` | Loans not returned yet; members who never borrowed; books never borrowed | `JOIN`, `LEFT JOIN ... IS NULL` |
+| Most borrowed | `/most-borrowed` | Top 3 most borrowed books and the member with the most loans | `GROUP BY`, `ORDER BY`, `LIMIT` |
+| Authors and books | `/authors-books` | Every author with their book count (including 0); books whose author and publisher share a country | `LEFT JOIN`, `JOIN` |
+
+The SQL behind each page is also in `problem2_Queries.sql`.
+
+## SQL Injection Protection
+
+The search query contains only placeholders; user input is sent separately using a prepared cursor:
+
+```sql
+WHERE b.title LIKE %s AND b.price BETWEEN %s AND %s AND (%s IS NULL OR b.category_id = %s)
+```
+
+Input such as `'; DROP TABLE BOOK; --` is treated as plain text and matches nothing.
+
+## Tech Stack
+
+Python · Flask · MySQL · HTML/CSS
+
+## Project Structure
 
 ```
-├── problem2_DDL.sql            # creates the database `library` and the tables AUTHOR and BOOK
-├── problem2_DML.sql            # seed data: 3 authors and 6 books
-├── problem2_users.sql          # users table (login / registration)
-├── problem2_bonus_images.sql   # optional: adds the image columns by hand (Bonus)
-├── README.md
+├── problem2_DDL.sql            # creates the `library` database and its 6 tables
+├── problem2_DML.sql            # seed data
+├── problem2_Queries.sql        # the SQL behind each page
+├── problem2_users.sql          # optional: users table
+├── problem2_bonus_images.sql   # optional: image columns
 └── website/
     ├── app.py
     ├── requirements.txt
     ├── .env.example
-    ├── templates/              # HTML pages
-    └── static/                 # CSS files and uploaded images
+    ├── templates/
+    └── static/
 ```
 
-## Requirements
+## Getting Started
 
-- Python 3.9 or newer
-- MySQL Server (and the `mysql` client or MySQL Workbench)
+**Requirements:** Python 3.9+ and MySQL Server.
 
-## 1. Create the database
-
-Open a terminal in the project folder (the one that contains `problem2_DDL.sql`) and run the scripts **in this order**:
+### 1. Create the database
 
 ```bash
 mysql -u root -p < problem2_DDL.sql
 mysql -u root -p < problem2_DML.sql
-mysql -u root -p < problem2_users.sql
 ```
 
-You can also open each file in MySQL Workbench and press the Execute button, in the same order.
+`problem2_DDL.sql` drops and re-creates the `library` database. The login table is created automatically by the website.
 
-- `problem2_DDL.sql` deletes and re-creates the `library` database, so it can be re-run at any time.
-- `problem2_users.sql` creates the `users` table for login. It does not touch the books and authors, and it is safe to run twice.
-
-## 2. Set up the website
-
-Open a terminal in the `website` folder:
+### 2. Set up and run the website
 
 ```bash
 cd website
-```
-
-Create and activate a virtual environment.
-
-Windows (PowerShell or CMD):
-
-```powershell
 python -m venv .venv
-.venv\Scripts\activate
-```
-
-If PowerShell blocks the activation, run `Set-ExecutionPolicy -Scope Process Bypass` first and try again.
-
-macOS / Linux:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-Install the packages:
-
-```bash
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # macOS / Linux
 pip install -r requirements.txt
 ```
 
-Create your settings file by copying `.env.example` to `.env`:
-
-```bash
-copy .env.example .env      # Windows
-cp .env.example .env        # macOS / Linux
-```
-
-Open `.env` and set:
-
-- `DB_USER` and `DB_PASSWORD` to your local MySQL user and password
-- `SECRET_KEY` to any long random text (it protects the login session)
-
-## 3. Run
-
-From inside the `website` folder (with the virtual environment active):
+Copy `.env.example` to `.env` and set `DB_USER`, `DB_PASSWORD` and `SECRET_KEY`, then:
 
 ```bash
 python app.py
 ```
 
-Open http://127.0.0.1:5000 in your browser. You will see the **Log in** page. Click **Register** to create an account (password: at least 8 characters), and you will be taken to the library page.
-
-## Features
-
-- Register, log in and log out. Passwords are stored as bcrypt hashes, never as plain text.
-- Every library page requires a logged-in user.
-- Show a table of the books (`book_id`, `title`, `price`, `author_id`) and a table of the authors.
-- Add and edit books and authors.
-- Delete a book.
-- Delete an author; `ON DELETE CASCADE` deletes that author's books too.
-
-### Bonus: images for books and authors
-
-- Each book can have a **cover** and each author a **photo** (PNG, JPG, GIF or WEBP, up to 5 MB). Images are optional.
-- Upload an image with the file field in **Add a book** / **Add an author**, or in **Edit**, where you can also replace or remove the current image.
-- Images are saved in `website/static/uploads/books` and `website/static/uploads/authors`. The database only stores the file name, in a nullable column `image_filename` on `BOOK` and `AUTHOR`.
-- `problem2_DDL.sql` and `problem2_DML.sql` are unchanged. The website adds the `image_filename` columns by itself when it starts. You can also add them by hand by running `problem2_bonus_images.sql` (safe to run more than once).
-- Deleting a book or an author also deletes its image files, including the covers of an author's books.
-- If you re-run `problem2_DDL.sql` (it drops the database), the saved image names are lost. The website keeps working, and the columns come back the next time the website starts or an image is uploaded.
+Open http://127.0.0.1:5000, register an account, and use the menu to open the pages.
 
 ## Troubleshooting
 
-- **Access denied for user**: check `DB_USER` and `DB_PASSWORD` in `website/.env`.
-- **Unknown database 'library'**: run `problem2_DDL.sql` first (step 1).
-- **Table 'library.users' doesn't exist**: run `problem2_users.sql` (step 1).
-- **Port 5000 already in use**: close the other program using it, or stop the previous `python app.py` with `Ctrl + C`.
+- **Access denied for user:** check `DB_USER` and `DB_PASSWORD` in `website/.env`.
+- **Unknown database 'library':** run `problem2_DDL.sql` and `problem2_DML.sql` first.
+- **Port 5000 already in use:** stop the other `python app.py` process.
 
-Do not upload your real `.env` file or passwords to GitHub.
+> Never commit your real `.env` file or passwords.
